@@ -13,7 +13,8 @@
 - `src/ev_charger_recall/grid_load_throttler/`（M4）：半开时段 `[start, end)` 馈线限荷配额与缓存指纹失效（``, ``）
 - `src/ev_charger_recall/connector_compat_gate/`（M5）：接口协议/电压匹配与温度校准 OOD 拒识（``）
 - `src/ev_charger_recall/charging_eta_scorer/`（M6）：行驶/排队/降额充电总 ETA 重算与上游摘要联动缓存失效
-- `src/ev_charger_recall/charger_recall_ledger/`（M7）：跨模块召回与剔除集合守恒台账与原子 JSON 导出
+- `src/ev_charger_recall/charger_recall_ledger/`（M7）：跨模块召回与剔除集合守恒台账与原子 JSON 导出，按 `query_id` 的寻桩单重试幂等
+- `src/ev_charger_recall/reinstatement_adjudication/`（M8）：人工撤障凭证 + 弱网延迟补传预警的确定性裁定、带「复服口径」的回执、降功率观察待复检/复核告警，并串联旧遥测时序守卫、限荷 CAS 与台账重试去重
 - `src/ev_charger_recall/cli.py` / `api.py`：命令行工具与 `ThreadingHTTPServer` HTTP API
 - `configs/charger_recall_policy.json`：召回、融合、优先级、限荷与校准策略配置
 - `sample_data/`：站点目录、正常寻桩请求、故障规则、电网限荷计划及退化场景数据
@@ -40,7 +41,14 @@ PYTHONPATH=src python3 -m ev_charger_recall.cli fault --station ST-HZ-003 --merg
 
 # 导出守恒台账 JSON
 PYTHONPATH=src python3 -m ev_charger_recall.cli ledger --limit 10 --export /tmp/ev_ledger.json
+
+# 人工撤障后弱网补传预警裁定（复服口径回执 + 旧遥测守卫 + 限荷 CAS + 台账重试去重）
+PYTHONPATH=src python3 -m ev_charger_recall.cli adjudicate \
+  --scenario-file sample_data/reinstatement_scenario.json \
+  --receipt-out /tmp/ev_reinstatement_report.json
 ```
+
+裁定主口径：有效人工撤障凭证 + 高热关联的弱网补传预警 → `DERATE_OBSERVATION_PENDING_REINSPECTION`，站点按 50% 额定功率降额观察、开复检工单与复核告警，回执 `restoration_basis.label_zh` 明确「复服口径」；活跃较新紧急停服优先维持，晚到旧遥测被隔离拒绝；并发限荷旧计划被 CAS/新鲜度守卫拒绝；同一寻桩单两次重试只落一条台账。
 
 ### 3. 启动 HTTP API 服务
 
@@ -55,4 +63,11 @@ docker compose up --build -d
 curl -s http://127.0.0.1:18209/healthz
 curl -s http://127.0.0.1:18209/routes
 curl -s -X POST http://127.0.0.1:18209/api/recall -H "Content-Type: application/json" -d '{}'
+
+# 撤障 + 补传预警裁定（也可 POST /api/reinstatement/cases 提交单案例）
+curl -s -X POST http://127.0.0.1:18209/api/reinstatement/scenario \
+  -H "Content-Type: application/json" \
+  -d "{\"scenario\": $(python3 -c 'import json;print(json.dumps(json.load(open("sample_data/reinstatement_scenario.json"))))')}"
 ```
+
+新增端点：`POST /api/recall/order`（寻桩单重试幂等）、`POST /api/telemetry/ingest`（旧遥测时序守卫）、`POST /api/throttles/cas`（并发限荷 CAS）、`POST /api/reinstatement/cases` 与 `POST /api/reinstatement/scenario`（复服口径回执）。

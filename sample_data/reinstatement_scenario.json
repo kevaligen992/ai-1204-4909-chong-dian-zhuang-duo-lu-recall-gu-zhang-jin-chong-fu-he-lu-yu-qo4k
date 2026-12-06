@@ -1,0 +1,119 @@
+{
+  "scenario_id": "RS-SCENE-20261206-001",
+  "title": "人工撤障后弱网延迟补传热预警的系统裁定",
+  "description": "ST-HZ-001 曾发生柜内过温紧急停服；09:30 运维凭人工撤障凭证完成撤障并恢复放行；09:42 桩端再次采集到温升信号，因弱网存储转发于 10:15 补传到达。系统须裁定补传预警处置并在回执标明复服口径；同时验证晚到旧遥测不得改写 ST-HZ-005 的较新紧急停服，并发限荷修改中先发出的旧计划不得覆盖较新限荷结果，同一寻桩单重试不得重复写台账。",
+  "seed_rules": [
+    {
+      "rule_id": "FR-RS-THERM-001",
+      "station_id": "ST-HZ-001",
+      "action": "EMERGENCY_THERMAL_CUTOFF",
+      "severity": 100,
+      "start_ts": 1796515200,
+      "end_ts": 1796520600,
+      "updated_at": 1796515200,
+      "reason": "RS scenario: cabinet liquid-cooling loop over 68C, emergency thermal cutoff 08:00-09:30"
+    },
+    {
+      "rule_id": "FR-RS-THERM-NEWER-005",
+      "station_id": "ST-HZ-005",
+      "action": "EMERGENCY_THERMAL_CUTOFF",
+      "severity": 100,
+      "start_ts": 1796522700,
+      "end_ts": 1796529900,
+      "updated_at": 1796522700,
+      "reason": "RS scenario: newer emergency cutoff on ST-HZ-005 issued 10:05"
+    }
+  ],
+  "stale_telemetry": {
+    "event_id": "TEL-RS-STALE-005-01",
+    "station_id": "ST-HZ-005",
+    "observed_at": 1796515800,
+    "received_at": 1796523600,
+    "as_of_ts": 1796523600,
+    "state": "HEALTHY",
+    "temperature_c": 38.4,
+    "source": "PILE_TELEMETRY",
+    "network": "WEAK_NETWORK_STORE_FORWARD",
+    "note": "Old 08:10 healthy snapshot delayed by weak network, must not overwrite the 10:05 emergency cutoff"
+  },
+  "throttle_cas": {
+    "schedule_id": "GT-RS-CAS-01",
+    "feeder_id": "FD-CAS-09",
+    "newer_plan": {
+      "schedule_id": "GT-RS-CAS-01",
+      "feeder_id": "FD-CAS-09",
+      "start_ts": 1796515200,
+      "end_ts": 1796558400,
+      "feeder_cap_kw": 800.0,
+      "current_load_kw": 512.0,
+      "max_concurrent_stalls": 10,
+      "active_stalls": 5,
+      "tariff_band": "SHOULDER",
+      "updated_at": 1796522880,
+      "plan_seq": 2,
+      "reason": "Newer limit result after feeder load re-balance at 10:08"
+    },
+    "older_plan": {
+      "schedule_id": "GT-RS-CAS-01",
+      "feeder_id": "FD-CAS-09",
+      "start_ts": 1796515200,
+      "end_ts": 1796558400,
+      "feeder_cap_kw": 800.0,
+      "current_load_kw": 768.0,
+      "max_concurrent_stalls": 10,
+      "active_stalls": 9,
+      "tariff_band": "PEAK_SHEDDING",
+      "updated_at": 1796519400,
+      "plan_seq": 1,
+      "reason": "Earlier-issued old peak-shedding plan at 09:10 arriving late"
+    }
+  },
+  "case": {
+    "case_id": "CASE-RS-20261206-001",
+    "station_id": "ST-HZ-001",
+    "as_of_ts": 1796523300,
+    "clearance": {
+      "credential_id": "CLR-ST-HZ-001-20261206-01",
+      "station_id": "ST-HZ-001",
+      "operator_id": "OP-WANG-01",
+      "issued_at": 1796520600,
+      "valid_until": 1796607000,
+      "verified": true,
+      "evidence_ref": "INS-20261206-STHZ001-0930",
+      "cleared_rule_ids": ["FR-RS-THERM-001"],
+      "note": "Liquid cooling loop replaced and re-tested; outlet temp back to 42C; manual fault clearance signed"
+    },
+    "warning": {
+      "warning_id": "WN-WEAK-STHZ001-20261206-1015",
+      "station_id": "ST-HZ-001",
+      "warning_code": "THERMAL_RISK_DELAYED",
+      "severity": "HIGH",
+      "severity_level": 92,
+      "observed_at": 1796521320,
+      "received_at": 1796523300,
+      "source": "PILE_TELEMETRY",
+      "network": "WEAK_NETWORK_STORE_FORWARD",
+      "temperature_c": 71.8,
+      "thermal_correlated": true,
+      "message": "Cabinet temp rising again to 71.8C after clearance; weak-link store-and-forward补传"
+    }
+  },
+  "recall_query": {
+    "query_id": "Q-RS-RETRY-20261206-001",
+    "driver_id": "DRV-RS-01",
+    "query_ts": 1796523300,
+    "origin_lat": 30.2120,
+    "origin_lon": 120.2050,
+    "dest_lat": 30.2420,
+    "dest_lon": 120.2680,
+    "corridor_radius_km": 10.5,
+    "preferred_min_kw": 120.0,
+    "required_charge_kw": 90.0,
+    "battery_soc_pct": 19.0,
+    "target_soc_pct": 80.0,
+    "battery_capacity_kwh": 75.0,
+    "vehicle_voltage_v": 800,
+    "connector_protocol": "GB_T_2015_DC",
+    "history_station_ids": ["ST-HZ-001", "ST-HZ-007"]
+  }
+}

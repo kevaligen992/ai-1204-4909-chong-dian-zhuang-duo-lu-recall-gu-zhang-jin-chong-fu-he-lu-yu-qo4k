@@ -93,6 +93,71 @@ class RecallLedgerRecord:
             "record_checksum": self.record_checksum,
         }
 
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> "RecallLedgerRecord":
+        """Reconstruct a persisted ledger record (used by idempotent retry replay)."""
+        cons_raw = raw.get("conservation") if isinstance(raw.get("conservation"), dict) else {}
+        tickets = tuple(
+            RejectedStationTicket(
+                station_id=str(t["station_id"]),
+                rejection_stage=str(t["rejection_stage"]),
+                reason_code=str(t.get("reason_code", "")),
+                detail=str(t.get("detail", "")),
+                epoch_ref=int(t.get("epoch_ref", 0)),
+            )
+            for t in raw.get("rejected_tickets", [])
+        )
+        conservation = ConservationCheckResult(
+            recalled_count=int(raw.get("recalled_count", cons_raw.get("recalled_count", 0))),
+            playable_count=int(raw.get("playable_count", cons_raw.get("playable_count", 0))),
+            rejected_count=int(raw.get("rejected_count", cons_raw.get("rejected_count", 0))),
+            missing_ids=tuple(cons_raw.get("missing_ids", [])),
+            duplicate_or_overlap_ids=tuple(cons_raw.get("duplicate_or_overlap_ids", [])),
+            extra_ids=tuple(cons_raw.get("extra_ids", [])),
+            conserved=bool(raw.get("conserved", cons_raw.get("conserved", True))),
+        )
+        return cls(
+            ledger_id=str(raw["ledger_id"]),
+            query_id=str(raw["query_id"]),
+            driver_id=str(raw.get("driver_id", "")),
+            query_ts=int(raw["query_ts"]),
+            created_at=int(raw.get("created_at", 0)),
+            fault_epoch=int(raw.get("fault_epoch", 0)),
+            throttle_epoch=int(raw.get("throttle_epoch", 0)),
+            fault_digest=str(raw.get("fault_digest", "")),
+            throttle_digest=str(raw.get("throttle_digest", "")),
+            recalled_station_ids=tuple(raw.get("recalled_station_ids", [])),
+            playable_station_ids=tuple(raw.get("playable_station_ids", [])),
+            rejected_tickets=tickets,
+            rejection_breakdown={k: int(v) for k, v in dict(raw.get("rejection_breakdown", {})).items()},
+            conservation=conservation,
+            record_checksum=str(raw.get("record_checksum", "")),
+        )
+
+
+@dataclass(frozen=True)
+class LedgerIdempotencyReceipt:
+    """Result of a retry-safe recall order ledger write keyed by query_id."""
+
+    query_id: str
+    ledger_id: str
+    created: bool
+    duplicate: bool
+    retry_count: int
+    idempotency_key: str
+    record: RecallLedgerRecord
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "query_id": self.query_id,
+            "ledger_id": self.ledger_id,
+            "created": self.created,
+            "duplicate": self.duplicate,
+            "retry_count": self.retry_count,
+            "idempotency_key": self.idempotency_key,
+            "ledger": self.record.to_dict(),
+        }
+
 
 @dataclass(frozen=True)
 class LedgerExportReceipt:

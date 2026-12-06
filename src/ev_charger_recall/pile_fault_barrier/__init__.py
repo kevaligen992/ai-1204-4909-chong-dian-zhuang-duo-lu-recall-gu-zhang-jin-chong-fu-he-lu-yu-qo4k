@@ -5,8 +5,14 @@ from ev_charger_recall.pile_fault_barrier.contracts import (
     FaultRuleRecord,
     MergedOutageWindow,
     StationFaultVerdict,
+    TelemetryIngestReceipt,
 )
 from ev_charger_recall.pile_fault_barrier.service import PileFaultBarrierService
+from ev_charger_recall.pile_fault_barrier.telemetry_guard import (
+    TelemetryOrderingDecision,
+    evaluate_telemetry_ordering,
+    emergency_state_watermark,
+)
 
 __all__ = [
     "FaultBarrierSnapshot",
@@ -14,4 +20,8 @@ __all__ = [
     "MergedOutageWindow",
     "PileFaultBarrierService",
     "StationFaultVerdict",
+    "TelemetryIngestReceipt",
+    "TelemetryOrderingDecision",
+    "emergency_state_watermark",
+    "evaluate_telemetry_ordering",
 ]

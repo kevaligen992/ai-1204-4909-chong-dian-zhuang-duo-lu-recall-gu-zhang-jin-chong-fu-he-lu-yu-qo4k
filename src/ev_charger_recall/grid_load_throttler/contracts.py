@@ -139,3 +139,27 @@ class GridThrottleSnapshot:
             "cache_telemetry": self.cache_telemetry.to_dict(),
             "verdicts": {sid: v.to_dict() for sid, v in sorted(self.verdicts.items())},
         }
+
+
+@dataclass(frozen=True)
+class ThrottleCasResult:
+    """Result of an optimistic-concurrency / stale-plan guarded schedule write."""
+
+    schedule_id: str
+    applied: bool
+    reason_code: str
+    version: int
+    throttle_epoch: int
+    throttle_digest: str
+    current: dict[str, Any] | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schedule_id": self.schedule_id,
+            "applied": self.applied,
+            "reason_code": self.reason_code,
+            "version": self.version,
+            "throttle_epoch": self.throttle_epoch,
+            "throttle_digest": self.throttle_digest,
+            "current": self.current,
+        }

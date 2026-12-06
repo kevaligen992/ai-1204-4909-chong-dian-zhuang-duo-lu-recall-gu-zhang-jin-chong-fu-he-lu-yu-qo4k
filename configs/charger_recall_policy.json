@@ -42,6 +42,22 @@
     "cache_bucket_seconds": 60,
     "reserve_margin_kw": 15.0
   },
+  "reinstatement_adjudication": {
+    "receipt_schema": "ev_charger_recall.reinstatement_receipt.v1",
+    "observation_derate_ratio": 0.5,
+    "observation_window_seconds": 14400,
+    "reinspection_due_seconds": 86400,
+    "emergency_hold_seconds": 7200,
+    "high_severity_level": 70,
+    "thermal_temp_threshold_c": 60.0,
+    "high_thermal_warning_codes": [
+      "THERMAL_RISK_DELAYED",
+      "THERMAL_WARNING",
+      "CABINET_OVER_TEMP_WARNING",
+      "WEAK_NETWORK_THERMAL_ALERT",
+      "OVERTEMPERATURE_DELAYED"
+    ]
+  },
   "connector_gate": {
     "calibration_temperature": 1.65,
     "min_calibrated_confidence": 0.52,

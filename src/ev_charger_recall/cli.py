@@ -20,6 +20,7 @@ from ev_charger_recall.core.grid_state_db import (
 )
 from ev_charger_recall.grid_load_throttler.service import GridLoadThrottlerService
 from ev_charger_recall.pile_fault_barrier.service import PileFaultBarrierService
+from ev_charger_recall.reinstatement_adjudication.service import ReinstatementAdjudicationService
 from ev_charger_recall.route_grid_retriever.contracts import (
     DriverRecallQuery,
     StationCatalogEntry,
@@ -57,6 +58,11 @@ class EvChargerRecallRuntime:
         self.compat_gate = ConnectorCompatGateService(self.policy)
         self.eta_scorer = ChargingEtaScorerService(self.policy)
         self.ledger = ChargerRecallLedgerService(self.db)
+        self.reinstatement = ReinstatementAdjudicationService(
+            db=self.db,
+            fault_barrier=self.fault_barrier,
+            policy=self.policy,
+        )
         self._catalog: list[StationCatalogEntry] = []
 
     def bootstrap_sample_state(self, force_reload: bool = False) -> dict[str, Any]:
@@ -96,8 +102,15 @@ class EvChargerRecallRuntime:
         raw_query: dict[str, Any],
         score_overrides: dict[str, dict[str, float]] | None = None,
         enable_ips: bool = True,
+        ledger_idempotent: bool = False,
+        idempotency_key: str | None = None,
     ) -> dict[str, Any]:
-        """Run M1 -> M2 -> M3 & M4 -> M5 -> M6 -> M7 end-to-end and persist conservation ledger."""
+        """Run M1 -> M2 -> M3 & M4 -> M5 -> M6 -> M7 end-to-end and persist conservation ledger.
+
+        With ``ledger_idempotent=True`` the ledger write is keyed by the recall
+        order id (``query_id``); retries of the same 寻桩单 reuse the original
+        ledger record instead of appending a duplicate.
+        """
         catalog = self.get_catalog()
         query = DriverRecallQuery.from_dict(raw_query)
 
@@ -157,7 +170,21 @@ class EvChargerRecallRuntime:
             throttle_snapshot=throttle_snapshot,
             compat_batch=compat_batch,
             eta_batch=eta_batch,
+            idempotent=ledger_idempotent,
+            idempotency_key=idempotency_key,
         )
+        ledger_idempotency: dict[str, Any] | None = None
+        if ledger_idempotent:
+            registry = self.ledger.get_recall_order(query.query_id) or {}
+            retry_count = int(registry.get("retry_count", 0))
+            ledger_idempotency = {
+                "query_id": query.query_id,
+                "ledger_id": ledger_record.ledger_id,
+                "created": retry_count == 0,
+                "duplicate": retry_count > 0,
+                "retry_count": retry_count,
+                "physical_ledger_rows_for_query": self.ledger.count_order_ledger_rows(query.query_id),
+            }
 
         return {
             "query_id": query.query_id,
@@ -184,7 +211,116 @@ class EvChargerRecallRuntime:
             "playable_chargers": [rec.to_dict() for rec in eta_batch.recommendations],
             "eta_cache_stats": eta_batch.cache_stats.to_dict(),
             "ledger": ledger_record.to_dict(),
+            "ledger_idempotency": ledger_idempotency,
         }
+
+    def execute_recall_order(
+        self,
+        raw_query: dict[str, Any],
+        *,
+        idempotency_key: str | None = None,
+        score_overrides: dict[str, dict[str, float]] | None = None,
+        enable_ips: bool = True,
+    ) -> dict[str, Any]:
+        """Recall entry for a 寻桩单 with retry-safe (single-write) ledger persistence."""
+        return self.execute_recall_pipeline(
+            raw_query=raw_query,
+            score_overrides=score_overrides,
+            enable_ips=enable_ips,
+            ledger_idempotent=True,
+            idempotency_key=idempotency_key,
+        )
+
+    def run_reinstatement_scenario(self, scenario: dict[str, Any]) -> dict[str, Any]:
+        """Execute the full 人工撤障 + 弱网补传预警 adjudication scenario.
+
+        Applies optional seed fault rules / throttle plans, exercises the
+        stale-telemetry ordering guard and the concurrent-plan CAS guard, runs
+        the adjudication receipt, and replays the attached recall order twice to
+        prove ledger retry idempotency.
+        """
+        self.bootstrap_sample_state(force_reload=False)
+
+        seed_rules = scenario.get("seed_rules", [])
+        if seed_rules:
+            seed_epoch, seed_digest = self.fault_barrier.register_rules(seed_rules)
+        else:
+            seed_epoch, seed_digest = self.fault_barrier.current_epoch()
+
+        seed_schedules = scenario.get("seed_schedules", [])
+        if seed_schedules:
+            self.throttler.register_schedules(seed_schedules)
+
+        report: dict[str, Any] = {
+            "scenario_id": scenario.get("scenario_id"),
+            "title": scenario.get("title", ""),
+            "description": scenario.get("description", ""),
+            "seed_fault_epoch": seed_epoch,
+            "seed_fault_digest": seed_digest,
+        }
+
+        # 1) Late old telemetry vs newer emergency shutdown ordering guard.
+        stale = scenario.get("stale_telemetry")
+        if isinstance(stale, dict):
+            report["stale_telemetry_guard"] = self.reinstatement.ingest_telemetry(stale)
+
+        # 2) Concurrent load-limit modification: older issued plan must not win.
+        cas_spec = scenario.get("throttle_cas")
+        if isinstance(cas_spec, dict):
+            newer_plan = dict(cas_spec["newer_plan"])
+            older_plan = dict(cas_spec["older_plan"])
+            newer_result = self.throttler.submit_schedule_update(
+                newer_plan,
+                expected_version=cas_spec.get("newer_expected_version"),
+            )
+            older_result = self.throttler.submit_schedule_update(
+                older_plan,
+                expected_version=cas_spec.get("older_expected_version"),
+            )
+            final_schedule = self.throttler.list_schedules(feeder_id=older_plan["feeder_id"])
+            final_row = next(
+                (s.to_dict() for s in final_schedule if s.schedule_id == older_plan["schedule_id"]),
+                None,
+            )
+            report["throttle_cas"] = {
+                "newer_plan_result": newer_result.to_dict(),
+                "older_plan_result": older_result.to_dict(),
+                "older_plan_rejected": not older_result.applied,
+                "older_reason_code": older_result.reason_code,
+                "final_schedule": final_row,
+                "newer_values_preserved": bool(
+                    final_row
+                    and int(final_row["updated_at"]) == int(newer_plan["updated_at"])
+                    and float(final_row["current_load_kw"]) == float(newer_plan["current_load_kw"])
+                ),
+            }
+
+        # 3) The core adjudication: clearance credential + delayed warning receipt.
+        case_payload = scenario.get("case") or scenario
+        receipt = self.reinstatement.adjudicate_case(case_payload)
+        report["adjudication_receipt"] = receipt.to_dict()
+
+        # 4) Same recall order retried twice -> exactly one ledger row.
+        recall_query = scenario.get("recall_query")
+        if isinstance(recall_query, dict):
+            first = self.execute_recall_order(recall_query)
+            second = self.execute_recall_order(recall_query)
+            qid = recall_query["query_id"]
+            report["ledger_retry"] = {
+                "query_id": qid,
+                "first_ledger_id": first["ledger"]["ledger_id"],
+                "second_ledger_id": second["ledger"]["ledger_id"],
+                "same_ledger_id": first["ledger"]["ledger_id"] == second["ledger"]["ledger_id"],
+                "first_idempotency": first.get("ledger_idempotency"),
+                "second_idempotency": second.get("ledger_idempotency"),
+                "physical_ledger_rows_for_query": self.ledger.count_order_ledger_rows(qid),
+                "registry": self.ledger.get_recall_order(qid),
+            }
+            registry = report["ledger_retry"]["registry"]
+            if registry is not None:
+                report["ledger_retry"]["retry_count"] = int(registry.get("retry_count", 0))
+
+        return report
 
     def run_demo_suite(self) -> dict[str, Any]:
         """Run all normal driver queries from sample_data and summarize results."""
@@ -272,6 +408,17 @@ def build_parser() -> argparse.ArgumentParser:
     ledger_p = sub.add_parser("ledger", help="Inspect or atomically export recall conservation ledgers")
     ledger_p.add_argument("--limit", type=int, default=20, help="Number of recent ledger records")
     ledger_p.add_argument("--export", default=None, help="Atomically export ledgers to JSON file")
+
+    adj_p = sub.add_parser(
+        "adjudicate",
+        help="Adjudicate manual-clearance + weak-network late-warning reinstatement scenario",
+    )
+    adj_p.add_argument(
+        "--scenario-file",
+        default=None,
+        help="Path to reinstatement scenario JSON (default: sample_data/reinstatement_scenario.json)",
+    )
+    adj_p.add_argument("--receipt-out", default=None, help="Optional path to write the adjudication report JSON")
     return parser
 
 
@@ -354,6 +501,21 @@ def run_cli(argv: list[str] | None = None) -> dict[str, Any]:
             receipt = runtime.ledger.export_atomic_json(args.export, limit=args.limit)
             out["export_receipt"] = receipt.to_dict()
         return out
+
+    if args.command == "adjudicate":
+        scenario_path = (
+            Path(args.scenario_file)
+            if args.scenario_file
+            else runtime.sample_dir / "reinstatement_scenario.json"
+        )
+        scenario = load_json_file(scenario_path)
+        report = runtime.run_reinstatement_scenario(scenario)
+        if args.receipt_out:
+            from ev_charger_recall.core.grid_state_db import atomic_write_json
+
+            atomic_write_json(args.receipt_out, report)
+            report["receipt_export_path"] = str(Path(args.receipt_out).resolve())
+        return report
 
     raise ValueError(f"Unsupported command: {args.command}")
 

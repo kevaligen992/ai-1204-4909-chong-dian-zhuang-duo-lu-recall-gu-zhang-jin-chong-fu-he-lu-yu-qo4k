@@ -3,6 +3,7 @@
 from ev_charger_recall.charger_recall_ledger.contracts import (
     ConservationCheckResult,
     LedgerExportReceipt,
+    LedgerIdempotencyReceipt,
     RecallLedgerRecord,
     RejectedStationTicket,
 )
@@ -12,6 +13,7 @@ __all__ = [
     "ChargerRecallLedgerService",
     "ConservationCheckResult",
     "LedgerExportReceipt",
+    "LedgerIdempotencyReceipt",
     "RecallLedgerRecord",
     "RejectedStationTicket",
 ]

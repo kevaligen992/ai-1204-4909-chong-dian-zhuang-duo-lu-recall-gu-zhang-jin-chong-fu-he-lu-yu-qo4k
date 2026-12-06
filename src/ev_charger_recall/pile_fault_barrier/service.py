@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from ev_charger_recall.core.grid_state_db import GridStateDatabase
 from ev_charger_recall.pile_fault_barrier.contracts import (
     FaultBarrierSnapshot,
     FaultRuleRecord,
+    TelemetryIngestReceipt,
 )
 from ev_charger_recall.pile_fault_barrier.outage_arbitrator import (
     OutageArbitrator,
     merge_outage_intervals,
 )
+from ev_charger_recall.pile_fault_barrier.telemetry_guard import evaluate_telemetry_ordering
 
 
 class PileFaultBarrierService:
@@ -83,3 +86,60 @@ class PileFaultBarrierService:
             "total_outage_seconds": sum(w.duration_seconds for w in merged),
             "windows": [w.to_dict() for w in merged],
         }
+
+    def ingest_telemetry_record(self, raw: dict[str, Any]) -> TelemetryIngestReceipt:
+        """Ingest a (possibly weak-network-delayed) telemetry record with ordering guard.
+
+        A late old telemetry record whose observation time predates a newer active
+        emergency thermal cutoff is quarantined and never mutates the fault state;
+        the newer emergency shutdown remains the governing verdict.
+        """
+        station_id = str(raw["station_id"])
+        observed_at = int(raw["observed_at"])
+        received_at = int(raw.get("received_at", observed_at))
+        as_of_ts = int(raw.get("as_of_ts", received_at))
+        event_id = str(raw.get("event_id") or f"TEL-{station_id}-{observed_at}-{uuid.uuid4().hex[:8].upper()}")
+
+        rules = self.list_rules(station_id=station_id)
+        verdict = self._arbitrator.evaluate_station(
+            station_id=station_id,
+            rules=rules,
+            query_ts=as_of_ts,
+        )
+        last_applied = self.db.latest_telemetry_observed_at(station_id)
+        decision = evaluate_telemetry_ordering(
+            station_id=station_id,
+            observed_at=observed_at,
+            as_of_ts=as_of_ts,
+            rules=rules,
+            verdict=verdict,
+            last_applied_observed_at=last_applied,
+        )
+
+        event_record = {
+            "event_id": event_id,
+            "station_id": station_id,
+            "observed_at": observed_at,
+            "received_at": received_at,
+            "state": str(raw.get("state", "")),
+            "disposition": decision.disposition,
+            "reason_code": decision.reason_code,
+            "reason": decision.reason,
+            "raw": raw,
+        }
+        # Persist the audit row; the database serializes the full record as JSON.
+        self.db.insert_telemetry_event(event_record)
+
+        return TelemetryIngestReceipt(
+            event_id=event_id,
+            station_id=station_id,
+            observed_at=observed_at,
+            received_at=received_at,
+            accepted=decision.accepted,
+            disposition=decision.disposition,
+            reason_code=decision.reason_code,
+            reason=decision.reason,
+            watermark_ts=decision.watermark_ts,
+            current_winning_action=verdict.winning_action,
+            current_blocked=verdict.blocked,
+        )

@@ -131,3 +131,35 @@ class FaultBarrierSnapshot:
             "blocked_station_ids": list(self.blocked_station_ids()),
             "verdicts": {sid: v.to_dict() for sid, v in sorted(self.verdicts.items())},
         }
+
+
+@dataclass(frozen=True)
+class TelemetryIngestReceipt:
+    """Audit receipt for a weak-network supplementary telemetry record intake."""
+
+    event_id: str
+    station_id: str
+    observed_at: int
+    received_at: int
+    accepted: bool
+    disposition: str
+    reason_code: str
+    reason: str
+    watermark_ts: int
+    current_winning_action: str
+    current_blocked: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "event_id": self.event_id,
+            "station_id": self.station_id,
+            "observed_at": self.observed_at,
+            "received_at": self.received_at,
+            "accepted": self.accepted,
+            "disposition": self.disposition,
+            "reason_code": self.reason_code,
+            "reason": self.reason,
+            "watermark_ts": self.watermark_ts,
+            "current_winning_action": self.current_winning_action,
+            "current_blocked": self.current_blocked,
+        }

@@ -12,16 +12,22 @@ from urllib.parse import parse_qs, urlparse
 
 from ev_charger_recall.cli import EvChargerRecallRuntime
 from ev_charger_recall.core.grid_state_db import load_json_file
+from ev_charger_recall.grid_load_throttler.concurrency import StaleThrottlePlanError
 
 ROUTE_MANIFEST: tuple[dict[str, str], ...] = (
     {"method": "GET", "path": "/healthz", "summary": "Liveness, SQLite WAL status, and active state epochs"},
     {"method": "GET", "path": "/routes", "summary": "List available HTTP endpoints"},
     {"method": "POST", "path": "/api/recall", "summary": "Execute 7-module EV station recall and ETA ranking"},
+    {"method": "POST", "path": "/api/recall/order", "summary": "Retry-safe recall order; same query_id writes one ledger row"},
     {"method": "POST", "path": "/api/degraded", "summary": "Run degraded scale-distortion, OOD, and zero-hit suite"},
     {"method": "GET", "path": "/api/faults", "summary": "List persisted pile fault barrier rules"},
     {"method": "POST", "path": "/api/faults", "summary": "Upsert pile fault rules and advance fault_epoch"},
+    {"method": "POST", "path": "/api/telemetry/ingest", "summary": "Ingest late weak-network telemetry with newer-emergency ordering guard"},
     {"method": "GET", "path": "/api/throttles", "summary": "List persisted grid load throttling schedules"},
     {"method": "POST", "path": "/api/throttles", "summary": "Upsert grid load schedules and invalidate caches"},
+    {"method": "POST", "path": "/api/throttles/cas", "summary": "CAS-guarded concurrent throttle plan write; stale older plan rejected"},
+    {"method": "POST", "path": "/api/reinstatement/cases", "summary": "Adjudicate manual clearance + late warning and return 复服口径 receipt"},
+    {"method": "POST", "path": "/api/reinstatement/scenario", "summary": "Run full reinstatement scenario incl. telemetry/CAS/ledger retry checks"},
     {"method": "GET", "path": "/api/ledger/latest", "summary": "Query recent candidate conservation ledgers"},
     {"method": "POST", "path": "/api/ledger/export", "summary": "Atomically export conservation ledgers to JSON"},
 )
@@ -73,7 +79,7 @@ def dispatch(
         if verb == "GET" and clean_path == "/routes":
             return 200, {"routes": list(ROUTE_MANIFEST)}
 
-        if verb == "POST" and clean_path == "/api/recall":
+        if verb == "POST" and clean_path in ("/api/recall", "/api/recall/order"):
             raw_query = body.get("query") if isinstance(body.get("query"), dict) else body
             if not raw_query or "query_id" not in raw_query:
                 sample_queries = load_json_file(rt.sample_dir / "driver_queries.json").get("queries", [])
@@ -82,10 +88,18 @@ def dispatch(
                 raw_query = dict(sample_queries[0])
             overrides = body.get("score_overrides") if isinstance(body.get("score_overrides"), dict) else None
             enable_ips = bool(body.get("enable_ips", True))
+            # The dedicated order endpoint is always retry-safe; /api/recall opts in
+            # via idempotent/retry/dedupe flags or an explicit idempotency_key.
+            idempotent = clean_path == "/api/recall/order" or bool(
+                body.get("idempotent") or body.get("retry") or body.get("dedupe_ledger")
+            )
+            idempotency_key = body.get("idempotency_key")
             return 200, rt.execute_recall_pipeline(
                 raw_query=raw_query,
                 score_overrides=overrides,
                 enable_ips=enable_ips,
+                ledger_idempotent=idempotent,
+                idempotency_key=str(idempotency_key) if idempotency_key else None,
             )
 
         if verb == "POST" and clean_path == "/api/degraded":
@@ -154,6 +168,49 @@ def dispatch(
                 "records": records,
             }
 
+        if verb == "POST" and clean_path == "/api/telemetry/ingest":
+            receipt = rt.fault_barrier.ingest_telemetry_record(body)
+            status_code = 200 if receipt.accepted else 202
+            return status_code, receipt.to_dict()
+
+        if verb == "POST" and clean_path == "/api/throttles/cas":
+            if isinstance(body.get("updates"), list):
+                expected = body.get("expected_versions") if isinstance(body.get("expected_versions"), dict) else None
+                results = rt.throttler.submit_schedule_updates(body["updates"], expected_versions=expected)
+                return 200, {
+                    "results": [r.to_dict() for r in results],
+                    "all_applied": all(r.applied for r in results),
+                    "any_rejected_stale": any(
+                        (not r.applied and r.reason_code in {"STALE_PLAN_OLDER_THAN_CURRENT", "VERSION_CONFLICT", "UPDATED_AT_CONFLICT"})
+                        for r in results
+                    ),
+                }
+            schedule = body.get("schedule") if isinstance(body.get("schedule"), dict) else body
+            if "schedule_id" not in schedule:
+                return 400, {"error": "expected_schedule_or_updates"}
+            result = rt.throttler.submit_schedule_update(
+                schedule,
+                expected_version=body.get("expected_version"),
+                expected_updated_at=body.get("expected_updated_at"),
+                raise_on_conflict=bool(body.get("raise_on_conflict", False)),
+            )
+            return 200, result.to_dict()
+
+        if verb == "POST" and clean_path == "/api/reinstatement/cases":
+            case = body.get("case") if isinstance(body.get("case"), dict) else body
+            if "station_id" not in case or (
+                "warning" not in case and "warning_id" not in case
+            ):
+                return 400, {"error": "expected_reinstatement_case_with_station_and_warning"}
+            receipt = rt.reinstatement.adjudicate_case(case)
+            return 200, receipt.to_dict()
+
+        if verb == "POST" and clean_path == "/api/reinstatement/scenario":
+            scenario = body.get("scenario") if isinstance(body.get("scenario"), dict) else body
+            if not isinstance(scenario, dict) or "case" not in scenario:
+                return 400, {"error": "expected_reinstatement_scenario"}
+            return 200, rt.run_reinstatement_scenario(scenario)
+
         if verb == "POST" and clean_path == "/api/ledger/export":
             target = body.get("export_path") or str(rt.db_path.parent / "conservation_ledger_export.json")
             limit = int(body.get("limit", 50))
@@ -161,6 +218,12 @@ def dispatch(
             return 200, receipt.to_dict()
 
         return 404, {"error": "route_not_found", "method": verb, "path": clean_path}
+    except StaleThrottlePlanError as exc:
+        return 409, {
+            "error": "StaleThrottlePlanError",
+            "message": str(exc),
+            "decision": exc.decision.to_dict(),
+        }
     except (ValueError, KeyError, TypeError) as exc:
         return 400, {"error": type(exc).__name__, "message": str(exc)}
 
