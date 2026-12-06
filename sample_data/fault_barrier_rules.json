@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "rule_id": "FR-THERM-001",
+      "station_id": "ST-HZ-001",
+      "action": "EMERGENCY_THERMAL_CUTOFF",
+      "severity": 100,
+      "start_ts": 1764840000,
+      "end_ts": 1764847200,
+      "updated_at": 1764843600,
+      "reason": "Cabinet liquid-cooling loop exceeded 68C thermal threshold"
+    },
+    {
+      "rule_id": "FR-ALLOW-001-LOW",
+      "station_id": "ST-HZ-001",
+      "action": "MANUAL_ALLOW_OVERRIDE",
+      "severity": 15,
+      "start_ts": 1764840000,
+      "end_ts": 1764850800,
+      "updated_at": 1764843900,
+      "reason": "Operator stale allow flag must not override active thermal cutoff"
+    },
+    {
+      "rule_id": "FR-MAINT-003A",
+      "station_id": "ST-HZ-003",
+      "action": "SCHEDULED_MAINTENANCE",
+      "severity": 60,
+      "start_ts": 1764842400,
+      "end_ts": 1764846000,
+      "updated_at": 1764830000,
+      "reason": "DC contactor replacement window A"
+    },
+    {
+      "rule_id": "FR-MAINT-003B",
+      "station_id": "ST-HZ-003",
+      "action": "SCHEDULED_MAINTENANCE",
+      "severity": 60,
+      "start_ts": 1764844800,
+      "end_ts": 1764849600,
+      "updated_at": 1764831000,
+      "reason": "Overlapping meter firmware upgrade window B"
+    },
+    {
+      "rule_id": "FR-DERATE-007",
+      "station_id": "ST-HZ-007",
+      "action": "PARTIAL_POWER_DERATE",
+      "severity": 35,
+      "derate_ratio": 0.65,
+      "start_ts": 1764840000,
+      "end_ts": 1764854400,
+      "updated_at": 1764841000,
+      "reason": "One rectifier module offline, station operating at 65% rated power"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "schedules": [
+    {
+      "schedule_id": "GT-BJ-PEAK-01",
+      "feeder_id": "FD-BJ-01",
+      "start_ts": 1764842400,
+      "end_ts": 1764849600,
+      "feeder_cap_kw": 800.0,
+      "current_load_kw": 740.0,
+      "max_concurrent_stalls": 10,
+      "active_stalls": 9,
+      "tariff_band": "PEAK_SHEDDING"
+    },
+    {
+      "schedule_id": "GT-XS-NORMAL-01",
+      "feeder_id": "FD-XS-03",
+      "start_ts": 1764842400,
+      "end_ts": 1764849600,
+      "feeder_cap_kw": 1600.0,
+      "current_load_kw": 620.0,
+      "max_concurrent_stalls": 24,
+      "active_stalls": 7,
+      "tariff_band": "SHOULDER"
+    },
+    {
+      "schedule_id": "GT-GS-SATURATED-01",
+      "feeder_id": "FD-GS-04",
+      "start_ts": 1764842400,
+      "end_ts": 1764849600,
+      "feeder_cap_kw": 500.0,
+      "current_load_kw": 488.0,
+      "max_concurrent_stalls": 6,
+      "active_stalls": 6,
+      "tariff_band": "CRITICAL_CAP"
+    }
+  ]
+}

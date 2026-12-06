@@ -1,0 +1,98 @@
+{
+  "scenarios": [
+    {
+      "scenario_id": "DEG-LARGE-OFFSET-SCALE-200X",
+      "description": "Constant-variance large-offset geo scores (1e5 + eps) combined with 200x power channel scale distortion",
+      "query": {
+        "query_id": "Q-DEG-SCALE-01",
+        "driver_id": "DRV-DEG-01",
+        "query_ts": 1764844200,
+        "origin_lat": 30.2120,
+        "origin_lon": 120.2050,
+        "dest_lat": 30.2420,
+        "dest_lon": 120.2680,
+        "corridor_radius_km": 14.0,
+        "preferred_min_kw": 120.0,
+        "required_charge_kw": 90.0,
+        "battery_soc_pct": 15.0,
+        "target_soc_pct": 80.0,
+        "battery_capacity_kwh": 75.0,
+        "vehicle_voltage_v": 800,
+        "connector_protocol": "GB_T_2015_DC",
+        "history_station_ids": ["ST-HZ-002", "ST-HZ-004"]
+      },
+      "score_overrides": {
+        "ST-HZ-002": {"corridor_geo": 100000.0001, "fast_power_pref": 192.0, "driver_history": 0.62},
+        "ST-HZ-004": {"corridor_geo": 100000.0001, "fast_power_pref": 198.0, "driver_history": 0.58},
+        "ST-HZ-007": {"corridor_geo": 100000.0001, "fast_power_pref": 180.0, "driver_history": 0.67}
+      }
+    },
+    {
+      "scenario_id": "DEG-OOD-LEGACY-CONNECTOR",
+      "description": "Unknown legacy connector protocol triggers temperature-calibrated OOD rejection",
+      "query": {
+        "query_id": "Q-DEG-OOD-02",
+        "driver_id": "DRV-DEG-02",
+        "query_ts": 1764844200,
+        "origin_lat": 30.2120,
+        "origin_lon": 120.2050,
+        "dest_lat": 30.2420,
+        "dest_lon": 120.2680,
+        "corridor_radius_km": 12.0,
+        "preferred_min_kw": 60.0,
+        "required_charge_kw": 45.0,
+        "battery_soc_pct": 22.0,
+        "target_soc_pct": 80.0,
+        "battery_capacity_kwh": 60.0,
+        "vehicle_voltage_v": 400,
+        "connector_protocol": "LEGACY_PROPRIETARY_1998",
+        "history_station_ids": ["ST-HZ-004"]
+      }
+    },
+    {
+      "scenario_id": "DEG-ZERO-CORRIDOR-HIT",
+      "description": "Remote driver coordinates outside all corridor grids yield zero recall hits safely without ZeroDivisionError",
+      "query": {
+        "query_id": "Q-DEG-EMPTY-03",
+        "driver_id": "DRV-DEG-03",
+        "query_ts": 1764844200,
+        "origin_lat": 39.9042,
+        "origin_lon": 116.4074,
+        "dest_lat": 39.9542,
+        "dest_lon": 116.4574,
+        "corridor_radius_km": 5.0,
+        "preferred_min_kw": 120.0,
+        "required_charge_kw": 90.0,
+        "battery_soc_pct": 12.0,
+        "target_soc_pct": 80.0,
+        "battery_capacity_kwh": 75.0,
+        "vehicle_voltage_v": 800,
+        "connector_protocol": "GB_T_2015_DC",
+        "history_station_ids": [],
+        "ground_truth_relevant": []
+      }
+    },
+    {
+      "scenario_id": "DEG-ALL-STALLS-BLOCKED",
+      "description": "Every recalled station is eliminated by fault barrier or feeder throttling leaving zero playable stalls",
+      "query": {
+        "query_id": "Q-DEG-ZERO-PLAYABLE-04",
+        "driver_id": "DRV-DEG-04",
+        "query_ts": 1764844200,
+        "origin_lat": 30.2080,
+        "origin_lon": 120.2110,
+        "dest_lat": 30.2150,
+        "dest_lon": 120.2150,
+        "corridor_radius_km": 2.5,
+        "preferred_min_kw": 180.0,
+        "required_charge_kw": 90.0,
+        "battery_soc_pct": 14.0,
+        "target_soc_pct": 80.0,
+        "battery_capacity_kwh": 75.0,
+        "vehicle_voltage_v": 800,
+        "connector_protocol": "GB_T_2015_DC",
+        "history_station_ids": ["ST-HZ-001"]
+      }
+    }
+  ]
+}

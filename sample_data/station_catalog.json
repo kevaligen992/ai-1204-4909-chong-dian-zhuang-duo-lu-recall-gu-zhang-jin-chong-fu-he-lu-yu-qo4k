@@ -1,0 +1,221 @@
+{
+  "catalog_version": "ev-east-2026-12",
+  "stations": [
+    {
+      "station_id": "ST-HZ-001",
+      "station_name": "Binjiang Superhub East",
+      "feeder_id": "FD-BJ-01",
+      "grid_cell": "G3020_12020",
+      "lat": 30.2085,
+      "lon": 120.2112,
+      "rated_kw": 240.0,
+      "voltage_range_v": [400, 1000],
+      "protocols": ["GB_T_2015_DC", "CCS2_DC"],
+      "total_stalls": 12,
+      "busy_stalls": 4,
+      "queue_cars": 1,
+      "historical_display_pos": 1,
+      "channel_scores": {
+        "corridor_geo": 0.91,
+        "fast_power_pref": 0.88,
+        "driver_history": 0.84
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 3.4,
+        "CCS2_DC": 2.6,
+        "GB_T_2015_AC": -1.2,
+        "CHADEMO_DC": -2.4,
+        "NACS_J3400": -1.8
+      }
+    },
+    {
+      "station_id": "ST-HZ-002",
+      "station_name": "Qianjiang Express Plaza",
+      "feeder_id": "FD-BJ-01",
+      "grid_cell": "G3020_12020",
+      "lat": 30.2214,
+      "lon": 120.2196,
+      "rated_kw": 360.0,
+      "voltage_range_v": [400, 1000],
+      "protocols": ["GB_T_2015_DC", "NACS_J3400"],
+      "total_stalls": 16,
+      "busy_stalls": 5,
+      "queue_cars": 0,
+      "historical_display_pos": 6,
+      "channel_scores": {
+        "corridor_geo": 0.89,
+        "fast_power_pref": 0.96,
+        "driver_history": 0.62
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 3.8,
+        "NACS_J3400": 2.9,
+        "CCS2_DC": -1.5,
+        "GB_T_2015_AC": -2.1,
+        "CHADEMO_DC": -2.8
+      }
+    },
+    {
+      "station_id": "ST-HZ-003",
+      "station_name": "Xihu Service Bay",
+      "feeder_id": "FD-XH-02",
+      "grid_cell": "G3025_12015",
+      "lat": 30.2462,
+      "lon": 120.1684,
+      "rated_kw": 120.0,
+      "voltage_range_v": [350, 750],
+      "protocols": ["GB_T_2015_DC", "GB_T_2015_AC"],
+      "total_stalls": 8,
+      "busy_stalls": 6,
+      "queue_cars": 2,
+      "historical_display_pos": 2,
+      "channel_scores": {
+        "corridor_geo": 0.78,
+        "fast_power_pref": 0.65,
+        "driver_history": 0.79
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 2.7,
+        "GB_T_2015_AC": 2.1,
+        "CCS2_DC": -1.8,
+        "CHADEMO_DC": -2.2,
+        "NACS_J3400": -2.5
+      }
+    },
+    {
+      "station_id": "ST-HZ-004",
+      "station_name": "Xiaoshan Airport South Depot",
+      "feeder_id": "FD-XS-03",
+      "grid_cell": "G3020_12025",
+      "lat": 30.2141,
+      "lon": 120.2640,
+      "rated_kw": 480.0,
+      "voltage_range_v": [400, 1000],
+      "protocols": ["GB_T_2015_DC", "CCS2_DC", "NACS_J3400"],
+      "total_stalls": 20,
+      "busy_stalls": 3,
+      "queue_cars": 0,
+      "historical_display_pos": 8,
+      "channel_scores": {
+        "corridor_geo": 0.85,
+        "fast_power_pref": 0.99,
+        "driver_history": 0.58
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 4.1,
+        "CCS2_DC": 3.1,
+        "NACS_J3400": 2.8,
+        "GB_T_2015_AC": -2.3,
+        "CHADEMO_DC": -3.0
+      }
+    },
+    {
+      "station_id": "ST-HZ-005",
+      "station_name": "Gongshu Logistics Charging Yard",
+      "feeder_id": "FD-GS-04",
+      "grid_cell": "G3025_12020",
+      "lat": 30.2610,
+      "lon": 120.2010,
+      "rated_kw": 180.0,
+      "voltage_range_v": [400, 800],
+      "protocols": ["GB_T_2015_DC", "CHADEMO_DC"],
+      "total_stalls": 10,
+      "busy_stalls": 2,
+      "queue_cars": 0,
+      "historical_display_pos": 5,
+      "channel_scores": {
+        "corridor_geo": 0.72,
+        "fast_power_pref": 0.81,
+        "driver_history": 0.52
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 3.0,
+        "CHADEMO_DC": 2.4,
+        "CCS2_DC": -1.4,
+        "GB_T_2015_AC": -1.9,
+        "NACS_J3400": -2.6
+      }
+    },
+    {
+      "station_id": "ST-HZ-006",
+      "station_name": "Yuhang SciTech Park AC Hub",
+      "feeder_id": "FD-YH-05",
+      "grid_cell": "G3025_12015",
+      "lat": 30.2535,
+      "lon": 120.1455,
+      "rated_kw": 22.0,
+      "voltage_range_v": [220, 400],
+      "protocols": ["GB_T_2015_AC"],
+      "total_stalls": 14,
+      "busy_stalls": 2,
+      "queue_cars": 0,
+      "historical_display_pos": 9,
+      "channel_scores": {
+        "corridor_geo": 0.69,
+        "fast_power_pref": 0.22,
+        "driver_history": 0.41
+      },
+      "connector_logits": {
+        "GB_T_2015_AC": 3.5,
+        "GB_T_2015_DC": -2.5,
+        "CCS2_DC": -2.7,
+        "CHADEMO_DC": -3.1,
+        "NACS_J3400": -3.2
+      }
+    },
+    {
+      "station_id": "ST-HZ-007",
+      "station_name": "Xiasha Bridge Supercharger",
+      "feeder_id": "FD-XS-03",
+      "grid_cell": "G3020_12025",
+      "lat": 30.2320,
+      "lon": 120.2785,
+      "rated_kw": 300.0,
+      "voltage_range_v": [400, 900],
+      "protocols": ["GB_T_2015_DC", "CCS2_DC"],
+      "total_stalls": 12,
+      "busy_stalls": 4,
+      "queue_cars": 1,
+      "historical_display_pos": 4,
+      "channel_scores": {
+        "corridor_geo": 0.81,
+        "fast_power_pref": 0.90,
+        "driver_history": 0.67
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 3.6,
+        "CCS2_DC": 2.9,
+        "GB_T_2015_AC": -1.7,
+        "CHADEMO_DC": -2.2,
+        "NACS_J3400": -2.1
+      }
+    },
+    {
+      "station_id": "ST-HZ-008",
+      "station_name": "Linping Highway North Rest",
+      "feeder_id": "FD-LP-06",
+      "grid_cell": "G3030_12025",
+      "lat": 30.3120,
+      "lon": 120.2510,
+      "rated_kw": 250.0,
+      "voltage_range_v": [400, 1000],
+      "protocols": ["GB_T_2015_DC", "NACS_J3400"],
+      "total_stalls": 10,
+      "busy_stalls": 1,
+      "queue_cars": 0,
+      "historical_display_pos": 7,
+      "channel_scores": {
+        "corridor_geo": 0.55,
+        "fast_power_pref": 0.86,
+        "driver_history": 0.49
+      },
+      "connector_logits": {
+        "GB_T_2015_DC": 3.2,
+        "NACS_J3400": 2.7,
+        "CCS2_DC": -1.6,
+        "GB_T_2015_AC": -2.4,
+        "CHADEMO_DC": -2.9
+      }
+    }
+  ]
+}

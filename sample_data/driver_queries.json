@@ -1,0 +1,42 @@
+{
+  "queries": [
+    {
+      "query_id": "Q-DRV-20261204-001",
+      "driver_id": "DRV-8821",
+      "query_ts": 1764844200,
+      "origin_lat": 30.2120,
+      "origin_lon": 120.2050,
+      "dest_lat": 30.2420,
+      "dest_lon": 120.2680,
+      "corridor_radius_km": 10.5,
+      "preferred_min_kw": 120.0,
+      "required_charge_kw": 90.0,
+      "battery_soc_pct": 19.0,
+      "target_soc_pct": 80.0,
+      "battery_capacity_kwh": 75.0,
+      "vehicle_voltage_v": 800,
+      "connector_protocol": "GB_T_2015_DC",
+      "history_station_ids": ["ST-HZ-001", "ST-HZ-003", "ST-HZ-007"],
+      "ground_truth_relevant": ["ST-HZ-002", "ST-HZ-004", "ST-HZ-007"]
+    },
+    {
+      "query_id": "Q-DRV-20261204-002",
+      "driver_id": "DRV-3304",
+      "query_ts": 1764860400,
+      "origin_lat": 30.2400,
+      "origin_lon": 120.1700,
+      "dest_lat": 30.2650,
+      "dest_lon": 120.2150,
+      "corridor_radius_km": 9.0,
+      "preferred_min_kw": 150.0,
+      "required_charge_kw": 60.0,
+      "battery_soc_pct": 28.0,
+      "target_soc_pct": 85.0,
+      "battery_capacity_kwh": 82.0,
+      "vehicle_voltage_v": 400,
+      "connector_protocol": "CCS2_DC",
+      "history_station_ids": ["ST-HZ-001", "ST-HZ-004"],
+      "ground_truth_relevant": ["ST-HZ-001", "ST-HZ-004", "ST-HZ-007"]
+    }
+  ]
+}

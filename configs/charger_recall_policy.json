@@ -1,0 +1,66 @@
+{
+  "policy_version": "2026.12.v1",
+  "retrieval": {
+    "corridor_radius_km": 12.0,
+    "per_channel_limit": 20,
+    "min_fast_kw_match_ratio": 0.55,
+    "grid_cell_size_deg": 0.05
+  },
+  "fusion": {
+    "rrf_k": 45.0,
+    "zscore_weight": 0.35,
+    "quantile_weight": 0.25,
+    "rrf_weight": 0.40,
+    "variance_epsilon": 1e-9,
+    "position_decay": 0.42,
+    "position_eta": 0.85,
+    "propensity_clip_floor": 0.18,
+    "channel_weights": {
+      "corridor_geo": 0.42,
+      "fast_power_pref": 0.33,
+      "driver_history": 0.25
+    }
+  },
+  "fault_barrier": {
+    "priority_order": {
+      "EMERGENCY_THERMAL_CUTOFF": 100,
+      "OFFLINE_HEARTBEAT_LOST": 85,
+      "GRID_RELAY_TRIP": 80,
+      "SCHEDULED_MAINTENANCE": 60,
+      "PARTIAL_POWER_DERATE": 35,
+      "MANUAL_ALLOW_OVERRIDE": 15
+    },
+    "hard_block_actions": [
+      "EMERGENCY_THERMAL_CUTOFF",
+      "OFFLINE_HEARTBEAT_LOST",
+      "GRID_RELAY_TRIP",
+      "SCHEDULED_MAINTENANCE"
+    ]
+  },
+  "grid_throttler": {
+    "default_min_charge_kw": 30.0,
+    "cache_bucket_seconds": 60,
+    "reserve_margin_kw": 15.0
+  },
+  "connector_gate": {
+    "calibration_temperature": 1.65,
+    "min_calibrated_confidence": 0.52,
+    "max_normalized_entropy": 0.78,
+    "known_protocols": [
+      "GB_T_2015_DC",
+      "GB_T_2015_AC",
+      "CCS2_DC",
+      "CHADEMO_DC",
+      "NACS_J3400"
+    ]
+  },
+  "eta_scorer": {
+    "base_session_minutes": 24.0,
+    "travel_speed_kmh": 42.0,
+    "derate_eta_penalty_factor": 1.35,
+    "fusion_weight": 0.50,
+    "eta_weight": 0.35,
+    "power_headroom_weight": 0.15,
+    "max_cache_entries": 256
+  }
+}

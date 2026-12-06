@@ -1,0 +1,26 @@
+services:
+  ev-charger-recall:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ev-charger-recall-4909
+    ports:
+      - "${EV_CHARGER_HOST_PORT:-18209}:8000"
+    environment:
+      EV_CHARGER_HOST: "0.0.0.0"
+      EV_CHARGER_PORT: "8000"
+      EV_CHARGER_DB_PATH: "/app/data/ev_charger_state.sqlite3"
+      EV_CHARGER_POLICY_PATH: "/app/configs/charger_recall_policy.json"
+      EV_CHARGER_SAMPLE_DIR: "/app/sample_data"
+    volumes:
+      - ev_charger_data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  ev_charger_data:

@@ -1,0 +1,2 @@
+# Python 3.11 stdlib-only project (zero third-party runtime or test dependencies).
+# All HTTP, SQLite WAL, CLI, statistical calibration, and unittest suites use the standard library.
